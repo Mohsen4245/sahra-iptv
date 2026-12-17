@@ -1,0 +1,10 @@
+# Secrets - never commit
+key.properties
+keys/
+*.jks
+*.keystore
+# Build output
+app/
+*.apk
+*.aab
+build.log

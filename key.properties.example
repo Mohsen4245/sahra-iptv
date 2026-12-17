@@ -1,0 +1,4 @@
+storePassword=CHANGE_ME
+keyPassword=CHANGE_ME
+keyAlias=sahra-upload
+storeFile=C:/path/to/keys/sahra-upload.jks
