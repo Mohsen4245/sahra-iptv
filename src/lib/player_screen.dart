@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'i18n.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
@@ -86,7 +87,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
             borderRadius: BorderRadius.circular(999),
             border: Border.all(color: const Color(0xFF2A2F4D)),
           ),
-          child: Text(h >= 2000 ? '4K' : '${h}p',
+          child: Tx(h >= 2000 ? '4K' : '${h}p',
               style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
         );
       },
@@ -123,7 +124,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     final t = _trackFor(vs, lv.$3, lv.$4);
     if (t == null) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('الجودة دي مش متاحة في المصدر ده'),
+        content: Tx('الجودة دي مش متاحة في المصدر ده'),
         duration: Duration(seconds: 2),
       ));
       return;
@@ -144,7 +145,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
           color: sel ? const Color(0xFF7C6BFF) : Colors.transparent,
           borderRadius: BorderRadius.circular(8),
         ),
-        child: Text(label,
+        child: Tx(label,
             style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w800,
@@ -192,7 +193,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
           final max = dur.inMilliseconds.toDouble();
           final val = max <= 0 ? 0.0 : pos.inMilliseconds.clamp(0, dur.inMilliseconds).toDouble();
           return Row(children: [
-            Text(_fmt(pos), style: const TextStyle(fontSize: 12)),
+            Tx(_fmt(pos), style: const TextStyle(fontSize: 12)),
             Expanded(
               child: Slider(
                 value: val,
@@ -203,7 +204,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 },
               ),
             ),
-            Text(_fmt(dur), style: const TextStyle(fontSize: 12)),
+            Tx(_fmt(dur), style: const TextStyle(fontSize: 12)),
           ]);
         },
       ),
@@ -231,7 +232,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
             ),
             const SizedBox(width: 8),
             Expanded(
-              child: Text(
+              child: Tx(
                 widget.title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -246,7 +247,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                   color: const Color(0xFFFF5D6C),
                   borderRadius: BorderRadius.circular(5),
                 ),
-                child: const Text('LIVE',
+                child: const Tx('LIVE',
                     style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
               ),
             _resChip(),
@@ -332,7 +333,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
             ),
             if (error != null)
               Center(
-                child: Text(
+                child: Tx(
                   'تعذّر تشغيل الفيديو\n$error',
                   textAlign: TextAlign.center,
                   style: const TextStyle(color: Color(0xFFFF5D6C)),

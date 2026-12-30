@@ -6,13 +6,14 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'api.dart';
 import 'downloads.dart';
 import 'player_screen.dart';
+import 'i18n.dart';
 
-const cBg = Color(0xFF0B0D17);
-const cPanel = Color(0xFF131627);
-const cPanel2 = Color(0xFF1B1F36);
-const cLine = Color(0xFF2A2F4D);
-const cText = Color(0xFFF1F3F8);
-const cMute = Color(0xFF8B95A7);
+Color get cBg => appLight.value ? const Color(0xFFF4F6FB) : const Color(0xFF0B0D17);
+Color get cPanel => appLight.value ? const Color(0xFFFFFFFF) : const Color(0xFF131627);
+Color get cPanel2 => appLight.value ? const Color(0xFFEAEEF6) : const Color(0xFF1B1F36);
+Color get cLine => appLight.value ? const Color(0xFFD5DBE8) : const Color(0xFF2A2F4D);
+Color get cText => appLight.value ? const Color(0xFF151A26) : const Color(0xFFF1F3F8);
+Color get cMute => appLight.value ? const Color(0xFF5D687C) : const Color(0xFF8B95A7);
 const cAccent = Color(0xFF7C6BFF);
 const cAccent2 = Color(0xFF35D0FF);
 
@@ -28,44 +29,54 @@ const _grads = <List<Color>>[
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   MediaKit.ensureInitialized();
+  await loadPrefs();
   await SystemChrome.setPreferredOrientations(
       [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]);
   await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
-  runApp(const NassarApp());
+  runApp(NassarApp());
 }
 
 class NassarApp extends StatelessWidget {
-  const NassarApp({super.key});
+  NassarApp({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'سهرة IPTV',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        useMaterial3: true,
-        brightness: Brightness.dark,
-        scaffoldBackgroundColor: cBg,
-        colorScheme: const ColorScheme.dark(
-            primary: cAccent, secondary: cAccent2, surface: cPanel),
-        focusColor: const Color(0x447C6BFF),
-      ),
-      builder: (c, child) =>
-          Directionality(textDirection: TextDirection.rtl, child: child!),
-      home: const Boot(),
+    return ListenableBuilder(
+      listenable: Listenable.merge([appLang, appLight]),
+      builder: (context, _) {
+        final light = appLight.value;
+        final scheme = light
+            ? ColorScheme.light(primary: cAccent, secondary: cAccent2, surface: cPanel)
+            : ColorScheme.dark(primary: cAccent, secondary: cAccent2, surface: cPanel);
+        return MaterialApp(
+          title: tr('سهرة IPTV'),
+          debugShowCheckedModeBanner: false,
+          theme: ThemeData(
+            useMaterial3: true,
+            brightness: light ? Brightness.light : Brightness.dark,
+            scaffoldBackgroundColor: cBg,
+            colorScheme: scheme,
+            focusColor: Color(0x447C6BFF),
+          ),
+          builder: (c, child) => Directionality(
+              textDirection: isEn ? TextDirection.ltr : TextDirection.rtl,
+              child: child!),
+          home: Boot(),
+        );
+      },
     );
   }
 }
 
 
 /// "سهرة IPTV" with the Arabic word lifted so it sits level with the Latin letters.
-Widget brandName(double size, {Color color = cText}) {
-  final st = TextStyle(fontSize: size, fontWeight: FontWeight.w800, color: color, height: 1.1);
+Widget brandName(double size, {Color? color}) {
+  final st = TextStyle(fontSize: size, fontWeight: FontWeight.w800, color: color ?? cText, height: 1.1);
   return Text.rich(TextSpan(children: [
     WidgetSpan(
       alignment: PlaceholderAlignment.baseline,
       baseline: TextBaseline.alphabetic,
-      child: Transform.translate(offset: Offset(0, -size * 0.14), child: Text('سهرة', style: st)),
+      child: Transform.translate(offset: Offset(0, -size * 0.14), child: Tx('سهرة', style: st)),
     ),
     TextSpan(text: ' IPTV', style: st),
   ]));
@@ -81,11 +92,11 @@ Widget artBox(String name) {
           begin: Alignment.topRight, end: Alignment.bottomLeft, colors: g),
     ),
     alignment: Alignment.bottomRight,
-    padding: const EdgeInsets.all(8),
-    child: Text(name,
+    padding: EdgeInsets.all(8),
+    child: Tx(name,
         maxLines: 3,
         overflow: TextOverflow.ellipsis,
-        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+        style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
   );
 }
 
@@ -125,7 +136,7 @@ class _BrandBig extends StatelessWidget {
 }
 
 class Boot extends StatefulWidget {
-  const Boot({super.key});
+  Boot({super.key});
   @override
   State<Boot> createState() => _BootState();
 }
@@ -164,7 +175,7 @@ class _BootState extends State<Boot> {
   @override
   Widget build(BuildContext context) {
     if (!ready) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      return Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     if (acc == null) return SetupScreen(onDone: _save);
     return Shell(
@@ -179,7 +190,7 @@ class _BootState extends State<Boot> {
 
 class SetupScreen extends StatefulWidget {
   final void Function(Account) onDone;
-  const SetupScreen({super.key, required this.onDone});
+  SetupScreen({super.key, required this.onDone});
   @override
   State<SetupScreen> createState() => _SetupScreenState();
 }
@@ -234,7 +245,7 @@ class _SetupScreenState extends State<SetupScreen> {
   }
 
   InputDecoration _dec(String label) => InputDecoration(
-        labelText: label,
+        labelText: tr(label),
         filled: true,
         fillColor: cPanel2,
         border: OutlineInputBorder(
@@ -249,22 +260,22 @@ class _SetupScreenState extends State<SetupScreen> {
         Expanded(
           flex: 4,
           child: Container(
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               gradient: LinearGradient(
                 begin: Alignment.topRight,
                 end: Alignment.bottomLeft,
                 colors: [Color(0xFF2A1B7A), Color(0xFF6A4BFF), Color(0xFF35D0FF)],
               ),
             ),
-            padding: const EdgeInsets.all(28),
+            padding: EdgeInsets.all(28),
             alignment: Alignment.centerRight,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 _BrandBig(),
-                const SizedBox(height: 6),
-                const Text('اربط سيرفرك من أول مرة، وكله من هنا.',
+                SizedBox(height: 6),
+                Tx('اربط سيرفرك من أول مرة، وكله من هنا.',
                     style: TextStyle(fontSize: 14, color: Color(0xCCFFFFFF))),
               ],
             ),
@@ -274,31 +285,31 @@ class _SetupScreenState extends State<SetupScreen> {
           flex: 6,
           child: Center(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
+              padding: EdgeInsets.all(24),
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 420),
+                constraints: BoxConstraints(maxWidth: 420),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Text('إعداد السيرفر',
+                    Tx('إعداد السيرفر',
                         style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-                    const SizedBox(height: 12),
+                    SizedBox(height: 12),
                     Row(children: [
                       ChoiceChip(
-                        label: const Text('Xtream Codes'),
+                        label: Tx('Xtream Codes'),
                         selected: type == 'xtream',
                         onSelected: (_) => setState(() => type = 'xtream'),
                       ),
-                      const SizedBox(width: 8),
+                      SizedBox(width: 8),
                       ChoiceChip(
-                        label: const Text('رابط M3U'),
+                        label: Tx('رابط M3U'),
                         selected: type == 'm3u',
                         onSelected: (_) => setState(() => type = 'm3u'),
                       ),
                     ]),
-                    const SizedBox(height: 12),
+                    SizedBox(height: 12),
                     TextField(controller: name, decoration: _dec('اسم السيرفر')),
-                    const SizedBox(height: 10),
+                    SizedBox(height: 10),
                     TextField(
                       controller: url,
                       textDirection: TextDirection.ltr,
@@ -308,7 +319,7 @@ class _SetupScreenState extends State<SetupScreen> {
                           : 'رابط قائمة M3U'),
                     ),
                     if (type == 'xtream') ...[
-                      const SizedBox(height: 10),
+                      SizedBox(height: 10),
                       Row(children: [
                         Expanded(
                           child: TextField(
@@ -317,7 +328,7 @@ class _SetupScreenState extends State<SetupScreen> {
                             decoration: _dec('اسم المستخدم'),
                           ),
                         ),
-                        const SizedBox(width: 10),
+                        SizedBox(width: 10),
                         Expanded(
                           child: TextField(
                             controller: pass,
@@ -329,30 +340,30 @@ class _SetupScreenState extends State<SetupScreen> {
                       ]),
                     ],
                     if (err != null) ...[
-                      const SizedBox(height: 10),
-                      Text(err!, style: const TextStyle(color: Color(0xFFFF5D6C))),
+                      SizedBox(height: 10),
+                      Tx(err!, style: TextStyle(color: Color(0xFFFF5D6C))),
                     ],
-                    const SizedBox(height: 16),
+                    SizedBox(height: 16),
                     FilledButton(
                       onPressed: busy ? null : _go,
                       style: FilledButton.styleFrom(
                         backgroundColor: cAccent,
                         foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        padding: EdgeInsets.symmetric(vertical: 14),
                       ),
                       child: busy
-                          ? const SizedBox(
+                          ? SizedBox(
                               width: 20,
                               height: 20,
                               child: CircularProgressIndicator(strokeWidth: 2))
-                          : const Text('فحص ودخول',
+                          : Tx('فحص ودخول',
                               style: TextStyle(fontWeight: FontWeight.w800)),
                     ),
-                    const SizedBox(height: 8),
+                    SizedBox(height: 8),
                     TextButton(
                       onPressed: () => Navigator.of(context).push(
-                          MaterialPageRoute(builder: (_) => const LegalScreen())),
-                      child: const Text('بالدخول إنت بتوافق على الشروط وسياسة الخصوصية',
+                          MaterialPageRoute(builder: (_) => LegalScreen())),
+                      child: Tx('بالدخول إنت بتوافق على الشروط وسياسة الخصوصية',
                           textAlign: TextAlign.center,
                           style: TextStyle(fontSize: 12, color: cMute)),
                     ),
@@ -372,7 +383,7 @@ class _SetupScreenState extends State<SetupScreen> {
 class Shell extends StatefulWidget {
   final Account account;
   final VoidCallback onReset;
-  const Shell({super.key, required this.account, required this.onReset});
+  Shell({super.key, required this.account, required this.onReset});
   @override
   State<Shell> createState() => _ShellState();
 }
@@ -392,8 +403,8 @@ class _ShellState extends State<Shell> {
   void _download(String id, String title, String url, String image) {
     Downloads.i.start(id, title, url, image: image);
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text('بدأ تنزيل: $title'),
-      duration: const Duration(seconds: 2),
+      content: Tx('بدأ تنزيل: $title'),
+      duration: Duration(seconds: 2),
     ));
   }
 
@@ -425,7 +436,7 @@ class _ShellState extends State<Shell> {
             lib: lib, go: (i) => setState(() => tab = i), play: _play, openSeries: _openSeries);
       case 1:
         return Browse(
-            key: const ValueKey('live'),
+            key: ValueKey('live'),
             cats: lib.liveCats,
             items: lib.live,
             query: q,
@@ -433,9 +444,9 @@ class _ShellState extends State<Shell> {
             onTap: (i) => _play(i.url, i.name, live: true));
       case 2:
         return lib.vod.isEmpty
-            ? const Center(child: Text('مفيش أفلام في الاشتراك ده', style: TextStyle(color: cMute)))
+            ? Center(child: Tx('مفيش أفلام في الاشتراك ده', style: TextStyle(color: cMute)))
             : Browse(
-                key: const ValueKey('vod'),
+                key: ValueKey('vod'),
                 cats: lib.vodCats,
                 items: lib.vod,
                 query: q,
@@ -444,9 +455,9 @@ class _ShellState extends State<Shell> {
                 onTap: (i) => _play(i.url, i.name));
       case 3:
         return lib.series.isEmpty
-            ? const Center(child: Text('مفيش مسلسلات في الاشتراك ده', style: TextStyle(color: cMute)))
+            ? Center(child: Tx('مفيش مسلسلات في الاشتراك ده', style: TextStyle(color: cMute)))
             : Browse(
-                key: const ValueKey('ser'),
+                key: ValueKey('ser'),
                 cats: lib.serCats,
                 items: lib.series,
                 query: q,
@@ -465,14 +476,16 @@ class _ShellState extends State<Shell> {
       body: Row(children: [
         Container(
           width: 150,
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
             color: cPanel,
-            border: Border(left: BorderSide(color: cLine)),
+            border: isEn
+                ? Border(right: BorderSide(color: cLine))
+                : Border(left: BorderSide(color: cLine)),
           ),
-          padding: const EdgeInsets.symmetric(vertical: 12),
+          padding: EdgeInsets.symmetric(vertical: 12),
           child: Column(children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(14, 4, 14, 14),
+              padding: EdgeInsets.fromLTRB(14, 4, 14, 14),
               child: Row(children: [
                 Container(
                   width: 28,
@@ -480,13 +493,13 @@ class _ShellState extends State<Shell> {
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(8),
-                    gradient: const LinearGradient(colors: [cAccent, cAccent2]),
+                    gradient: LinearGradient(colors: [cAccent, cAccent2]),
                   ),
-                  child: const Text('س',
+                  child: Tx('س',
                       style: TextStyle(
                           color: Colors.white, fontWeight: FontWeight.w800, fontSize: 17)),
                 ),
-                const SizedBox(width: 8),
+                SizedBox(width: 8),
                 brandName(15),
               ]),
             ),
@@ -502,7 +515,7 @@ class _ShellState extends State<Shell> {
         Expanded(
           child: Column(children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+              padding: EdgeInsets.fromLTRB(16, 10, 16, 4),
               child: Row(children: [
                 SizedBox(
                   width: 300,
@@ -510,27 +523,27 @@ class _ShellState extends State<Shell> {
                   child: TextField(
                     onChanged: (v) => setState(() => q = v),
                     decoration: InputDecoration(
-                      hintText: 'ابحث في مكتبتك',
-                      prefixIcon: const Icon(Icons.search, size: 20),
+                      hintText: tr('ابحث في مكتبتك'),
+                      prefixIcon: Icon(Icons.search, size: 20),
                       filled: true,
                       fillColor: cPanel,
                       isDense: true,
                       border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(10),
-                          borderSide: const BorderSide(color: cLine)),
+                          borderSide: BorderSide(color: cLine)),
                     ),
                   ),
                 ),
-                const Spacer(),
+                Spacer(),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  padding: EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                   decoration: BoxDecoration(
                     color: cPanel,
                     borderRadius: BorderRadius.circular(999),
                     border: Border.all(color: cLine),
                   ),
-                  child: Text(widget.account.name,
-                      style: const TextStyle(fontSize: 12, color: cMute)),
+                  child: Tx(widget.account.name,
+                      style: TextStyle(fontSize: 12, color: cMute)),
                 ),
               ]),
             ),
@@ -540,11 +553,11 @@ class _ShellState extends State<Shell> {
                 builder: (c, s) {
                   if (tab == 4) return _content(); // downloads work offline
                   if (s.connectionState != ConnectionState.done) {
-                    return const Center(
+                    return Center(
                       child: Column(mainAxisSize: MainAxisSize.min, children: [
                         CircularProgressIndicator(),
                         SizedBox(height: 12),
-                        Text('جاري تحميل القنوات والأفلام والمسلسلات...',
+                        Tx('جاري تحميل القنوات والأفلام والمسلسلات...',
                             style: TextStyle(color: cMute)),
                       ]),
                     );
@@ -552,13 +565,13 @@ class _ShellState extends State<Shell> {
                   if (s.hasError) {
                     return Center(
                       child: Column(mainAxisSize: MainAxisSize.min, children: [
-                        Text('تعذّر تحميل المكتبة\n${friendly(s.error!)}',
+                        Tx('تعذّر تحميل المكتبة\n${friendly(s.error!)}',
                             textAlign: TextAlign.center,
-                            style: const TextStyle(color: Color(0xFFFF5D6C))),
-                        const SizedBox(height: 12),
+                            style: TextStyle(color: Color(0xFFFF5D6C))),
+                        SizedBox(height: 12),
                         FilledButton(
                           onPressed: () => setState(() => loading = lib.loadAll()),
-                          child: const Text('حاول تاني'),
+                          child: Tx('حاول تاني'),
                         ),
                       ]),
                     );
@@ -579,7 +592,7 @@ class NavItem extends StatelessWidget {
   final String label;
   final bool selected;
   final VoidCallback onTap;
-  const NavItem(
+  NavItem(
       {super.key,
       required this.icon,
       required this.label,
@@ -589,21 +602,21 @@ class NavItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      padding: EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(10),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+          padding: EdgeInsets.symmetric(horizontal: 10, vertical: 10),
           decoration: BoxDecoration(
             color: selected ? cPanel2 : Colors.transparent,
             borderRadius: BorderRadius.circular(10),
           ),
           child: Row(children: [
             Icon(icon, size: 20, color: selected ? cAccent : cMute),
-            const SizedBox(width: 10),
+            SizedBox(width: 10),
             Expanded(
-              child: Text(label,
+              child: Tx(label,
                   style: TextStyle(
                       fontSize: 13,
                       color: selected ? cText : cMute,
@@ -622,7 +635,7 @@ class PosterCard extends StatelessWidget {
   final Item item;
   final VoidCallback onTap;
   final VoidCallback? onDownload;
-  const PosterCard({super.key, required this.item, required this.onTap, this.onDownload});
+  PosterCard({super.key, required this.item, required this.onTap, this.onDownload});
 
   @override
   Widget build(BuildContext context) {
@@ -643,12 +656,12 @@ class PosterCard extends StatelessWidget {
                 top: 4,
                 end: 4,
                 child: Material(
-                  color: const Color(0xAA0B0D17),
-                  shape: const CircleBorder(),
+                  color: Color(0xAA0B0D17),
+                  shape: CircleBorder(),
                   child: InkWell(
-                    customBorder: const CircleBorder(),
+                    customBorder: CircleBorder(),
                     onTap: onDownload,
-                    child: const Padding(
+                    child: Padding(
                       padding: EdgeInsets.all(6),
                       child: Icon(Icons.download_rounded, size: 18),
                     ),
@@ -657,9 +670,9 @@ class PosterCard extends StatelessWidget {
               ),
           ]),
         ),
-        const SizedBox(height: 4),
-        Text(item.name,
-            maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12)),
+        SizedBox(height: 4),
+        Tx(item.name,
+            maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12)),
       ]),
     );
   }
@@ -668,7 +681,7 @@ class PosterCard extends StatelessWidget {
 class ChannelTile extends StatelessWidget {
   final Item item;
   final VoidCallback onTap;
-  const ChannelTile({super.key, required this.item, required this.onTap});
+  ChannelTile({super.key, required this.item, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -676,7 +689,7 @@ class ChannelTile extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),
       child: Container(
-        padding: const EdgeInsets.all(8),
+        padding: EdgeInsets.all(8),
         decoration: BoxDecoration(
           color: cPanel,
           borderRadius: BorderRadius.circular(12),
@@ -691,14 +704,14 @@ class ChannelTile extends StatelessWidget {
               child: artImage(item.image, ''),
             ),
           ),
-          const SizedBox(width: 10),
+          SizedBox(width: 10),
           Expanded(
-            child: Text(item.name,
+            child: Tx(item.name,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
           ),
-          const Icon(Icons.play_arrow_rounded, color: cAccent),
+          Icon(Icons.play_arrow_rounded, color: cAccent),
         ]),
       ),
     );
@@ -714,7 +727,7 @@ class Browse extends StatefulWidget {
   final bool tiles;
   final void Function(Item) onTap;
   final void Function(Item)? onDownload;
-  const Browse({
+  Browse({
     super.key,
     required this.cats,
     required this.items,
@@ -732,10 +745,10 @@ class _BrowseState extends State<Browse> {
 
   Widget _chip(String t, bool sel, VoidCallback onTap) {
     return ChoiceChip(
-      label: Text(t, style: const TextStyle(fontSize: 12)),
+      label: Tx(t, style: TextStyle(fontSize: 12)),
       selected: sel,
       onSelected: (_) => onTap(),
-      selectedColor: const Color(0x337C6BFF),
+      selectedColor: Color(0x337C6BFF),
       backgroundColor: cPanel2,
       side: BorderSide(color: sel ? cAccent : cLine),
       showCheckmark: false,
@@ -766,18 +779,18 @@ class _BrowseState extends State<Browse> {
     }
 
     final grid = widget.tiles
-        ? const SliverGridDelegateWithMaxCrossAxisExtent(
+        ? SliverGridDelegateWithMaxCrossAxisExtent(
             maxCrossAxisExtent: 320, mainAxisExtent: 64, crossAxisSpacing: 10, mainAxisSpacing: 10)
-        : const SliverGridDelegateWithMaxCrossAxisExtent(
+        : SliverGridDelegateWithMaxCrossAxisExtent(
             maxCrossAxisExtent: 130, childAspectRatio: 0.6, crossAxisSpacing: 10, mainAxisSpacing: 10);
 
     return CustomScrollView(slivers: [
       // chips: filters, wrapped (no sideways scrolling)
       SliverToBoxAdapter(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxHeight: 96),
+          constraints: BoxConstraints(maxHeight: 96),
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+            padding: EdgeInsets.fromLTRB(16, 6, 16, 6),
             child: Wrap(spacing: 8, runSpacing: 6, children: [
               _chip('الكل', cat.isEmpty, () => setState(() => cat = '')),
               for (final c in widget.cats)
@@ -787,14 +800,14 @@ class _BrowseState extends State<Browse> {
         ),
       ),
       if (sections.isEmpty)
-        const SliverFillRemaining(
+        SliverFillRemaining(
           hasScrollBody: false,
-          child: Center(child: Text('مفيش محتوى هنا', style: TextStyle(color: cMute))),
+          child: Center(child: Tx('مفيش محتوى هنا', style: TextStyle(color: cMute))),
         ),
       for (final sec in sections) ...[
         SliverToBoxAdapter(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+            padding: EdgeInsets.fromLTRB(16, 14, 16, 8),
             child: Row(children: [
               Container(
                 width: 4,
@@ -802,20 +815,20 @@ class _BrowseState extends State<Browse> {
                 decoration: BoxDecoration(
                     color: cAccent, borderRadius: BorderRadius.circular(2)),
               ),
-              const SizedBox(width: 8),
+              SizedBox(width: 8),
               Flexible(
-                child: Text(sec.$1,
+                child: Tx(sec.$1,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
               ),
-              const SizedBox(width: 8),
-              Text('${sec.$2.length}', style: const TextStyle(fontSize: 12, color: cMute)),
+              SizedBox(width: 8),
+              Tx('${sec.$2.length}', style: TextStyle(fontSize: 12, color: cMute)),
             ]),
           ),
         ),
         SliverPadding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
+          padding: EdgeInsets.symmetric(horizontal: 16),
           sliver: SliverGrid(
             gridDelegate: grid,
             delegate: SliverChildBuilderDelegate(
@@ -835,7 +848,7 @@ class _BrowseState extends State<Browse> {
           ),
         ),
       ],
-      const SliverToBoxAdapter(child: SizedBox(height: 20)),
+      SliverToBoxAdapter(child: SizedBox(height: 20)),
     ]);
   }
 }
@@ -847,7 +860,7 @@ class HomeTab extends StatelessWidget {
   final void Function(int) go;
   final void Function(String, String, {bool live}) play;
   final void Function(Item) openSeries;
-  const HomeTab({
+  HomeTab({
     super.key,
     required this.lib,
     required this.go,
@@ -856,11 +869,11 @@ class HomeTab extends StatelessWidget {
   });
 
   Widget _title(String t, int tab) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+        padding: EdgeInsets.fromLTRB(16, 14, 16, 8),
         child: Row(children: [
-          Text(t, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
-          const Spacer(),
-          TextButton(onPressed: () => go(tab), child: const Text('عرض الكل')),
+          Tx(t, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+          Spacer(),
+          TextButton(onPressed: () => go(tab), child: Tx('عرض الكل')),
         ]),
       );
 
@@ -869,10 +882,10 @@ class HomeTab extends StatelessWidget {
       height: 190,
       child: ListView.builder(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
+        padding: EdgeInsets.symmetric(horizontal: 16),
         itemCount: items.length,
         itemBuilder: (c, i) => Padding(
-          padding: const EdgeInsetsDirectional.only(end: 10),
+          padding: EdgeInsetsDirectional.only(end: 10),
           child: SizedBox(width: 112, child: PosterCard(item: items[i], onTap: () => onTap(items[i]))),
         ),
       ),
@@ -882,14 +895,14 @@ class HomeTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final featured = lib.vod.isNotEmpty ? lib.vod.first : null;
-    return ListView(padding: const EdgeInsets.only(bottom: 20), children: [
+    return ListView(padding: EdgeInsets.only(bottom: 20), children: [
       Container(
         height: 150,
-        margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-        padding: const EdgeInsets.all(20),
+        margin: EdgeInsets.fromLTRB(16, 8, 16, 0),
+        padding: EdgeInsets.all(20),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(16),
-          gradient: const LinearGradient(
+          gradient: LinearGradient(
             begin: Alignment.centerLeft,
             end: Alignment.centerRight,
             colors: [Color(0xFF35D0FF), Color(0xFF7C6BFF), Color(0xFF2A1B7A)],
@@ -901,14 +914,14 @@ class HomeTab extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.end,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(featured?.name ?? 'أهلاً بيك في سهرة IPTV',
+                Tx(featured?.name ?? 'أهلاً بيك في سهرة IPTV',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
-                const SizedBox(height: 4),
-                Text(
+                    style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
+                SizedBox(height: 4),
+                Tx(
                     '${lib.live.length} قناة · ${lib.vod.length} فيلم · ${lib.series.length} مسلسل',
-                    style: const TextStyle(fontSize: 12, color: Color(0xCCFFFFFF))),
+                    style: TextStyle(fontSize: 12, color: Color(0xCCFFFFFF))),
               ],
             ),
           ),
@@ -917,7 +930,7 @@ class HomeTab extends StatelessWidget {
               onPressed: () => play(featured.url, featured.name),
               style: FilledButton.styleFrom(
                   backgroundColor: cAccent, foregroundColor: Colors.white),
-              child: const Text('تشغيل', style: TextStyle(fontWeight: FontWeight.w800)),
+              child: Tx('تشغيل', style: TextStyle(fontWeight: FontWeight.w800)),
             ),
         ]),
       ),
@@ -935,12 +948,12 @@ class HomeTab extends StatelessWidget {
           height: 64,
           child: ListView.builder(
             scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            padding: EdgeInsets.symmetric(horizontal: 16),
             itemCount: lib.live.take(15).length,
             itemBuilder: (c, i) {
               final it = lib.live[i];
               return Padding(
-                padding: const EdgeInsetsDirectional.only(end: 10),
+                padding: EdgeInsetsDirectional.only(end: 10),
                 child: SizedBox(
                   width: 240,
                   child: ChannelTile(item: it, onTap: () => play(it.url, it.name, live: true)),
@@ -961,7 +974,7 @@ class SeriesDetail extends StatefulWidget {
   final Item item;
   final void Function(String, String, {bool live}) play;
   final void Function(String id, String title, String url, String image) download;
-  const SeriesDetail(
+  SeriesDetail(
       {super.key,
       required this.lib,
       required this.item,
@@ -980,22 +993,22 @@ class _SeriesDetailState extends State<SeriesDetail> {
     return Scaffold(
       appBar: AppBar(
         backgroundColor: cPanel,
-        title: Text(widget.item.name, style: const TextStyle(fontWeight: FontWeight.w800)),
+        title: Tx(widget.item.name, style: TextStyle(fontWeight: FontWeight.w800)),
       ),
       body: FutureBuilder<List<Episode>>(
         future: f,
         builder: (c, s) {
           if (s.connectionState != ConnectionState.done) {
-            return const Center(child: CircularProgressIndicator());
+            return Center(child: CircularProgressIndicator());
           }
           if (s.hasError) {
             return Center(
-                child: Text(friendly(s.error!),
-                    style: const TextStyle(color: Color(0xFFFF5D6C))));
+                child: Tx(friendly(s.error!),
+                    style: TextStyle(color: Color(0xFFFF5D6C))));
           }
           final eps = s.data ?? <Episode>[];
           if (eps.isEmpty) {
-            return const Center(child: Text('مفيش حلقات', style: TextStyle(color: cMute)));
+            return Center(child: Tx('مفيش حلقات', style: TextStyle(color: cMute)));
           }
           final seasons = eps.map((e) => e.season).toSet().toList()..sort();
           final cur = season ?? seasons.first;
@@ -1005,7 +1018,7 @@ class _SeriesDetailState extends State<SeriesDetail> {
             SizedBox(
               width: 190,
               child: Padding(
-                padding: const EdgeInsets.all(16),
+                padding: EdgeInsets.all(16),
                 child: Column(children: [
                   AspectRatio(
                     aspectRatio: 0.67,
@@ -1014,13 +1027,13 @@ class _SeriesDetailState extends State<SeriesDetail> {
                       child: artImage(widget.item.image, widget.item.name),
                     ),
                   ),
-                  const SizedBox(height: 12),
+                  SizedBox(height: 12),
                   DropdownButton<int>(
                     value: cur,
                     isExpanded: true,
                     items: [
                       for (final n in seasons)
-                        DropdownMenuItem<int>(value: n, child: Text('الموسم $n')),
+                        DropdownMenuItem<int>(value: n, child: Tx('الموسم $n')),
                     ],
                     onChanged: (v) => setState(() => season = v),
                   ),
@@ -1029,9 +1042,9 @@ class _SeriesDetailState extends State<SeriesDetail> {
             ),
             Expanded(
               child: ListView.separated(
-                padding: const EdgeInsets.fromLTRB(8, 12, 16, 16),
+                padding: EdgeInsets.fromLTRB(8, 12, 16, 16),
                 itemCount: list.length,
-                separatorBuilder: (c, i) => const SizedBox(height: 6),
+                separatorBuilder: (c, i) => SizedBox(height: 6),
                 itemBuilder: (c, i) {
                   final e = list[i];
                   final title = e.title.isEmpty ? 'الحلقة ${e.num}' : e.title;
@@ -1040,17 +1053,17 @@ class _SeriesDetailState extends State<SeriesDetail> {
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                     leading: CircleAvatar(
                       backgroundColor: cPanel2,
-                      child: Text('${e.num}', style: const TextStyle(fontSize: 12)),
+                      child: Tx('${e.num}', style: TextStyle(fontSize: 12)),
                     ),
-                    title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    title: Tx(title, maxLines: 1, overflow: TextOverflow.ellipsis),
                     trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                       IconButton(
-                        tooltip: 'تنزيل',
-                        icon: const Icon(Icons.download_rounded),
+                        tooltip: tr('تنزيل'),
+                        icon: Icon(Icons.download_rounded),
                         onPressed: () => widget.download('ep_${e.id}',
                             '${widget.item.name} - $title', e.url, widget.item.image),
                       ),
-                      const Icon(Icons.play_arrow_rounded, color: cAccent),
+                      Icon(Icons.play_arrow_rounded, color: cAccent),
                     ]),
                     onTap: () => widget.play(e.url, '${widget.item.name} - $title'),
                   );
@@ -1070,29 +1083,29 @@ class SettingsTab extends StatelessWidget {
   final Account account;
   final Library lib;
   final VoidCallback onReset;
-  const SettingsTab({super.key, required this.account, required this.lib, required this.onReset});
+  SettingsTab({super.key, required this.account, required this.lib, required this.onReset});
 
   Widget _row(String k, String v) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
+        padding: EdgeInsets.symmetric(vertical: 8),
         child: Row(children: [
-          Text(k, style: const TextStyle(color: cMute)),
-          const Spacer(),
+          Tx(k, style: TextStyle(color: cMute)),
+          Spacer(),
           Flexible(
-            child: Text(v,
+            child: Tx(v,
                 textDirection: TextDirection.ltr,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontWeight: FontWeight.w600)),
+                style: TextStyle(fontWeight: FontWeight.w600)),
           ),
         ]),
       );
 
   @override
   Widget build(BuildContext context) {
-    return ListView(padding: const EdgeInsets.all(16), children: [
-      const Text('الإعداد', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-      const SizedBox(height: 12),
+    return ListView(padding: EdgeInsets.all(16), children: [
+      Tx('الإعداد', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+      SizedBox(height: 12),
       Container(
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: cPanel,
           borderRadius: BorderRadius.circular(14),
@@ -1108,16 +1121,48 @@ class SettingsTab extends StatelessWidget {
           _row('المسلسلات', '${lib.series.length}'),
         ]),
       ),
-      const SizedBox(height: 16),
+      SizedBox(height: 16),
+      Container(
+        padding: EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: cPanel,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: cLine),
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Tx('اللغة', style: TextStyle(fontWeight: FontWeight.w800)),
+          SizedBox(height: 8),
+          SegmentedButton<String>(
+            segments: [
+              ButtonSegment<String>(value: 'ar', label: Text('العربية')),
+              ButtonSegment<String>(value: 'en', label: Text('English')),
+            ],
+            selected: {appLang.value},
+            onSelectionChanged: (v) => setLang(v.first),
+          ),
+          SizedBox(height: 16),
+          Tx('المظهر', style: TextStyle(fontWeight: FontWeight.w800)),
+          SizedBox(height: 8),
+          SegmentedButton<bool>(
+            segments: [
+              ButtonSegment<bool>(value: false, label: Tx('داكن')),
+              ButtonSegment<bool>(value: true, label: Tx('فاتح')),
+            ],
+            selected: {appLight.value},
+            onSelectionChanged: (v) => setLight(v.first),
+          ),
+        ]),
+      ),
+      SizedBox(height: 16),
       Wrap(spacing: 10, runSpacing: 10, children: [
         FilledButton.tonal(
           onPressed: onReset,
-          child: const Text('تغيير السيرفر'),
+          child: Tx('تغيير السيرفر'),
         ),
         FilledButton.tonal(
           onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const LegalScreen())),
-          child: const Text('السياسات والشروط'),
+              MaterialPageRoute(builder: (_) => LegalScreen())),
+          child: Tx('السياسات والشروط'),
         ),
       ]),
     ]);
@@ -1126,7 +1171,7 @@ class SettingsTab extends StatelessWidget {
 
 
 class LegalScreen extends StatelessWidget {
-  const LegalScreen({super.key});
+  LegalScreen({super.key});
 
   static const _privacy =
       'التطبيق مشغّل فيديو فقط. لا نجمع أي بيانات شخصية ولا نحتاج حسابًا. '
@@ -1140,29 +1185,41 @@ class LegalScreen extends StatelessWidget {
       'التنزيل للمشاهدة الشخصية بس، ومينفعش تنشره أو توزّعه. '
       'التطبيق بيتقدّم كما هو من غير ضمان، والمطوّر مش مسؤول عن أي محتوى أو انقطاع في أي سيرفر.';
 
+  static const _privacyEn =
+      'The app is only a video player. We do not collect any personal data and no account is needed. '
+      'The server address, username, password and downloads you enter are stored only on your device and are never sent anywhere. '
+      'The app connects directly to the server you added, and the server owner controls what it logs. '
+      'There are no ads, analytics or tracking. The only permission required is Internet. The app is not directed at children.';
+  static const _termsEn =
+      'The app provides no channels, movies, series or subscriptions. All content comes from a server you add yourself. '
+      'You are responsible for making sure the server and content are legally licensed to you. '
+      'Do not use the app or the download feature to watch or save content you have no right to. '
+      'Downloads are for personal viewing only and may not be shared or distributed. '
+      'The app is provided as is, without warranty, and the developer is not responsible for any content or any server outage.';
+
   Widget _box(String title, String body) => Container(
-        margin: const EdgeInsets.only(bottom: 12),
-        padding: const EdgeInsets.all(16),
+        margin: EdgeInsets.only(bottom: 12),
+        padding: EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: cPanel,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(color: cLine),
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 8),
-          Text(body, style: const TextStyle(height: 1.9, fontSize: 13)),
+          Tx(title, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+          SizedBox(height: 8),
+          Tx(body, style: TextStyle(height: 1.9, fontSize: 13)),
         ]),
       );
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('السياسات والشروط')),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
-        _box('سياسة الخصوصية', _privacy),
-        _box('شروط الاستخدام', _terms),
-        const Text('للتواصل: mohsennassar92@gmail.com · آخر تحديث: 18 ديسمبر 2026',
+      appBar: AppBar(title: Tx('السياسات والشروط')),
+      body: ListView(padding: EdgeInsets.all(16), children: [
+        _box(tr('سياسة الخصوصية'), isEn ? _privacyEn : _privacy),
+        _box(tr('شروط الاستخدام'), isEn ? _termsEn : _terms),
+        Tx(isEn ? 'Contact: mohsennassar92@gmail.com · Last updated: December 30, 2026' : 'للتواصل: mohsennassar92@gmail.com · آخر تحديث: 30 ديسمبر 2026',
             style: TextStyle(color: cMute, fontSize: 12)),
       ]),
     );
@@ -1172,7 +1229,7 @@ class LegalScreen extends StatelessWidget {
 
 class DownloadsTab extends StatelessWidget {
   final void Function(String, String, {bool live}) play;
-  const DownloadsTab({super.key, required this.play});
+  DownloadsTab({super.key, required this.play});
 
   String _mb(int b) => '${(b / 1048576).toStringAsFixed(b > 104857600 ? 0 : 1)} MB';
 
@@ -1183,29 +1240,29 @@ class DownloadsTab extends StatelessWidget {
       animation: dl,
       builder: (c, _) {
         final list = dl.items;
-        return ListView(padding: const EdgeInsets.all(16), children: [
+        return ListView(padding: EdgeInsets.all(16), children: [
           Row(children: [
-            const Text('التنزيلات',
+            Tx('التنزيلات',
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-            const Spacer(),
-            Text('المساحة المستخدمة: ${_mb(dl.usedBytes)}',
-                style: const TextStyle(fontSize: 12, color: cMute)),
+            Spacer(),
+            Tx('المساحة المستخدمة: ${_mb(dl.usedBytes)}',
+                style: TextStyle(fontSize: 12, color: cMute)),
           ]),
-          const SizedBox(height: 4),
-          const Text('الفيديوهات المنزّلة بتتشغّل من غير إنترنت. القنوات المباشرة مينفعش تتنزّل.',
+          SizedBox(height: 4),
+          Tx('الفيديوهات المنزّلة بتتشغّل من غير إنترنت. القنوات المباشرة مينفعش تتنزّل.',
               style: TextStyle(fontSize: 12, color: cMute)),
-          const SizedBox(height: 12),
+          SizedBox(height: 12),
           if (list.isEmpty)
-            const Padding(
+            Padding(
               padding: EdgeInsets.only(top: 60),
               child: Center(
-                  child: Text('مفيش تنزيلات لسه. دوس على أيقونة التنزيل على أي فيلم أو حلقة.',
+                  child: Tx('مفيش تنزيلات لسه. دوس على أيقونة التنزيل على أي فيلم أو حلقة.',
                       style: TextStyle(color: cMute))),
             ),
           for (final d in list)
             Container(
-              margin: const EdgeInsets.only(bottom: 8),
-              padding: const EdgeInsets.all(12),
+              margin: EdgeInsets.only(bottom: 8),
+              padding: EdgeInsets.all(12),
               decoration: BoxDecoration(
                 color: cPanel,
                 borderRadius: BorderRadius.circular(12),
@@ -1220,43 +1277,43 @@ class DownloadsTab extends StatelessWidget {
                     child: artImage(d.image, d.title),
                   ),
                 ),
-                const SizedBox(width: 12),
+                SizedBox(width: 12),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(d.title,
+                    Tx(d.title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontWeight: FontWeight.w700)),
-                    const SizedBox(height: 6),
+                        style: TextStyle(fontWeight: FontWeight.w700)),
+                    SizedBox(height: 6),
                     if (d.status == 'downloading') ...[
                       LinearProgressIndicator(
                           value: d.total > 0 ? d.progress : null, minHeight: 5),
-                      const SizedBox(height: 4),
-                      Text(
+                      SizedBox(height: 4),
+                      Tx(
                           d.total > 0
                               ? '${(d.progress * 100).round()}% · ${_mb(d.received)} / ${_mb(d.total)}'
                               : _mb(d.received),
-                          style: const TextStyle(fontSize: 11, color: cMute)),
+                          style: TextStyle(fontSize: 11, color: cMute)),
                     ] else if (d.status == 'done')
-                      Text('جاهز للمشاهدة بدون نت · ${_mb(d.total)}',
-                          style: const TextStyle(fontSize: 11, color: cAccent2))
+                      Tx('جاهز للمشاهدة بدون نت · ${_mb(d.total)}',
+                          style: TextStyle(fontSize: 11, color: cAccent2))
                     else
-                      const Text('فشل التنزيل',
+                      Tx('فشل التنزيل',
                           style: TextStyle(fontSize: 11, color: Color(0xFFFF5D6C))),
                   ]),
                 ),
                 if (d.status == 'done')
                   IconButton(
-                    icon: const Icon(Icons.play_circle_fill_rounded, color: cAccent, size: 30),
+                    icon: Icon(Icons.play_circle_fill_rounded, color: cAccent, size: 30),
                     onPressed: () => play(d.path, d.title),
                   ),
                 if (d.status == 'error')
                   IconButton(
-                    icon: const Icon(Icons.refresh_rounded),
+                    icon: Icon(Icons.refresh_rounded),
                     onPressed: () => dl.start(d.id, d.title, d.url, image: d.image),
                   ),
                 IconButton(
-                  icon: const Icon(Icons.delete_outline_rounded),
+                  icon: Icon(Icons.delete_outline_rounded),
                   onPressed: () => dl.remove(d),
                 ),
               ]),
