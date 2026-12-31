@@ -2,6 +2,15 @@ import 'dart:convert';
 import 'dart:io' show HandshakeException;
 import 'package:http/http.dart' as http;
 
+/// Only network stream schemes are allowed. A hostile playlist must not be able
+/// to make the player open local files (file://, content://) or other protocols.
+bool isSafeStreamUrl(String u) {
+  final x = Uri.tryParse(u.trim());
+  if (x == null || !x.hasScheme) return false;
+  const ok = {'http', 'https', 'rtmp', 'rtmps', 'rtsp', 'udp', 'rtp'};
+  return ok.contains(x.scheme.toLowerCase());
+}
+
 String _s(dynamic v) => v == null ? '' : v.toString();
 
 class Account {
@@ -205,9 +214,15 @@ class Library {
   }
 
   Future<void> _loadM3u() async {
+    if (!isSafeStreamUrl(a.url) || !a.url.trim().startsWith('http')) {
+      throw Exception('رابط القائمة لازم يبدأ بـ http أو https');
+    }
     final r = await http.get(Uri.parse(a.url.trim())).timeout(const Duration(seconds: 60));
     if (r.statusCode != 200) {
       throw Exception('رد السيرفر: ${r.statusCode}');
+    }
+    if (r.bodyBytes.length > 80 * 1024 * 1024) {
+      throw Exception('القائمة كبيرة جداً');
     }
     final lines = const LineSplitter().convert(utf8.decode(r.bodyBytes, allowMalformed: true));
     final cats = <String, Cat>{};
@@ -221,6 +236,12 @@ class Library {
         group = RegExp(r'group-title="([^"]*)"').firstMatch(l)?.group(1) ?? '';
         logo = RegExp(r'tvg-logo="([^"]*)"').firstMatch(l)?.group(1) ?? '';
       } else if (l.isNotEmpty && !l.startsWith('#')) {
+        if (!isSafeStreamUrl(l)) {
+          name = '';
+          group = '';
+          logo = '';
+          continue;
+        }
         final g = group.isEmpty ? 'عام' : group;
         cats.putIfAbsent(g, () => Cat(g, g));
         items.add(Item(

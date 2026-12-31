@@ -124,7 +124,8 @@ String friendly(Object e) {
   if (m.contains('FormatException')) {
     return 'السيرفر رد بشكل مش مفهوم. اتأكد من العنوان والمنفذ.';
   }
-  return m;
+  // never show raw error text: it can contain the server address and login
+  return 'حصل خطأ غير متوقع. جرّب تاني.';
 }
 
 // ───────────────────────── boot / storage ─────────────────────────

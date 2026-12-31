@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'i18n.dart';
+import 'api.dart' show isSafeStreamUrl;
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
@@ -25,7 +26,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   @override
   void initState() {
     super.initState();
-    player.open(Media(widget.url));
+    if (isSafeStreamUrl(widget.url)) player.open(Media(widget.url));
     player.stream.width.listen((w) {
       if ((w ?? 0) > 0 && error != null && mounted) setState(() => error = null);
     });
@@ -334,7 +335,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
             if (error != null)
               Center(
                 child: Tx(
-                  'تعذّر تشغيل الفيديو\n$error',
+                  'تعذّر تشغيل الفيديو. اتأكد من الاشتراك والإنترنت.',
                   textAlign: TextAlign.center,
                   style: const TextStyle(color: Color(0xFFFF5D6C)),
                 ),

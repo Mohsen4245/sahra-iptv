@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'api.dart' show isSafeStreamUrl;
 
 class DlItem {
   final String id, title, url, image;
@@ -112,6 +113,9 @@ class Downloads extends ChangeNotifier {
       if (ext == 'php' || ext == 'm3u8') ext = 'mp4';
       final safe = d.id.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
       final file = File('${folder.path}/$safe.$ext');
+      if (!isSafeStreamUrl(d.url) || !d.url.trim().startsWith('http')) {
+        throw Exception('رابط التنزيل غير مدعوم');
+      }
       final res = await client.send(http.Request('GET', Uri.parse(d.url)));
       if (res.statusCode >= 400) throw Exception('السيرفر رفض التنزيل (${res.statusCode})');
       d.total = res.contentLength ?? 0;
@@ -136,6 +140,14 @@ class Downloads extends ChangeNotifier {
       d.status = 'error';
       try {
         await sink?.close();
+      } catch (_) {}
+      try {
+        // do not leave a half-written file taking up space
+        final dir = await getApplicationDocumentsDirectory();
+        final safe = d.id.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
+        for (final f in Directory('${dir.path}/downloads').listSync()) {
+          if (f is File && f.uri.pathSegments.last.startsWith('$safe.')) f.deleteSync();
+        }
       } catch (_) {}
     } finally {
       client.close();
