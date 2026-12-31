@@ -1,0 +1,32 @@
+name: Publish to Google Play testing
+# Runs only when publish/request.json changes. Uses short-lived Google credentials, no stored key.
+on:
+  push:
+    branches: [ci/build-aab]
+    paths: [publish/request.json]
+permissions:
+  contents: read
+  id-token: write
+concurrency: play-publish
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: signed-release
+          path: signed
+      - id: auth
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/224354423055/locations/global/workloadIdentityPools/github/providers/sahra-iptv
+          service_account: sahra-uploader@elated-strength-519403-i1.iam.gserviceaccount.com
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/androidpublisher
+          create_credentials_file: false
+      - name: Upload to the testing track
+        env:
+          PLAY_TOKEN: ${{ steps.auth.outputs.access_token }}
+        run: python3 publish/upload.py signed/app-release-signed.aab

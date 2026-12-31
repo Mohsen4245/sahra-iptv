@@ -3,6 +3,7 @@ name: Build AAB
 on:
   push:
     branches: [ci/build-aab]
+    paths: ['src/**']
   workflow_dispatch:
 permissions:
   contents: write
